@@ -93,7 +93,7 @@ func writeControllerImports(sb *strings.Builder, ctrl ControllerGroup, doc *SDKD
 		}
 	default:
 		if hasFormDataBody(ctrl) {
-			sb.WriteString("import { buildFormData } from '" + relPrefix + "form-data';\n")
+			sb.WriteString("import { buildFormData, withUploadProgress } from '" + relPrefix + "form-data';\n")
 		}
 		if hasSSE {
 			sb.WriteString("import { SSEConnection } from '" + relPrefix + "sse';\n")
@@ -222,25 +222,7 @@ func generateStandaloneFunction(ctrlName string, method SDKMethod) string {
 		sb.WriteString("  const formData = options.body instanceof FormData\n")
 		sb.WriteString("    ? options.body\n")
 		sb.WriteString("    : buildFormData(options.body);\n")
-		// Upload progress tracking via ReadableStream + TransformStream
-		sb.WriteString("  let uploadBody: FormData | ReadableStream<Uint8Array> = formData;\n")
-		sb.WriteString("  let uploadContentType: string | undefined;\n")
-		sb.WriteString("  if (options.onUploadProgress) {\n")
-		sb.WriteString("    const encoder = new Request('', { method: 'POST', body: formData });\n")
-		sb.WriteString("    uploadContentType = encoder.headers.get('content-type') ?? undefined;\n")
-		sb.WriteString("    const total = Number(encoder.headers.get('content-length') ?? 0);\n")
-		sb.WriteString("    let loaded = 0;\n")
-		sb.WriteString("    const progress = new TransformStream<Uint8Array, Uint8Array>({\n")
-		sb.WriteString("      transform(chunk, controller) {\n")
-		sb.WriteString("        loaded += chunk.byteLength;\n")
-		sb.WriteString("        options.onUploadProgress!({ loaded, total, percent: total > 0 ? Math.round((loaded / total) * 100) : 0 });\n")
-		sb.WriteString("        controller.enqueue(chunk);\n")
-		sb.WriteString("      },\n")
-		sb.WriteString("    });\n")
-		sb.WriteString("    if (encoder.body) {\n")
-		sb.WriteString("      uploadBody = encoder.body.pipeThrough(progress);\n")
-		sb.WriteString("    }\n")
-		sb.WriteString("  }\n")
+		sb.WriteString("  const upload = options.onUploadProgress ? await withUploadProgress(formData, options.onUploadProgress) : undefined;\n")
 	}
 
 	// Determine if this is an SSE endpoint
@@ -281,8 +263,8 @@ func writeRequestOptions(sb *strings.Builder, method SDKMethod, indent string) {
 	}
 	if method.Body != nil {
 		if method.Body.ContentType == "multipart/form-data" {
-			sb.WriteString(indent + "  body: uploadBody,\n")
-			sb.WriteString(indent + "  contentType: uploadContentType ?? 'multipart/form-data',\n")
+			sb.WriteString(indent + "  body: upload?.body ?? formData,\n")
+			sb.WriteString(indent + "  contentType: upload?.contentType ?? 'multipart/form-data',\n")
 		} else {
 			sb.WriteString(indent + "  body: options.body,\n")
 			if method.Body.ContentType != "" && method.Body.ContentType != "application/json" {

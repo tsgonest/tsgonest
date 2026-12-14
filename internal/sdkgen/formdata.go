@@ -50,5 +50,30 @@ export function buildFormData<T extends { [K in keyof T]: FormDataValue | FormDa
 
   return formData;
 }
+
+export interface UploadProgressEvent {
+  loaded: number;
+  total: number;
+  percent: number;
+}
+
+export async function withUploadProgress(
+  formData: FormData,
+  onProgress: (event: UploadProgressEvent) => void,
+): Promise<{ body: ReadableStream<Uint8Array>; contentType: string | undefined }> {
+  const encoded = new Response(formData);
+  const contentType = encoded.headers.get('content-type') ?? undefined;
+  const blob = await encoded.blob();
+  const total = blob.size;
+  let loaded = 0;
+  const progress = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      loaded += chunk.byteLength;
+      onProgress({ loaded, total, percent: total > 0 ? Math.round((loaded / total) * 100) : 0 });
+      controller.enqueue(chunk);
+    },
+  });
+  return { body: blob.stream().pipeThrough(progress), contentType };
+}
 `
 }

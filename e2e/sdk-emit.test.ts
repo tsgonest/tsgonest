@@ -1,4 +1,6 @@
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, beforeAll } from "vitest";
+import { createServer, type Server } from "http";
+import type { AddressInfo } from "net";
 import { spawnSync } from "child_process";
 import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from "fs";
 import { tmpdir } from "os";
@@ -183,4 +185,77 @@ describe("compact SDK compiles with tsc", () => {
       expect(result.status, result.stdout + result.stderr).toBe(0);
     });
   }
+});
+
+describe("SDK request bodies over real HTTP", () => {
+  const received: { contentType: string | undefined; body: Buffer }[] = [];
+  let server: Server;
+  let baseUrl: string;
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        received.push({ contentType: req.headers["content-type"], body: Buffer.concat(chunks) });
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: true }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(() => new Promise<void>((r) => server.close(() => r())));
+
+  for (const emit of ["functions", "compact"] as const) {
+    it(`${emit}: upload with onUploadProgress sends the multipart body and reports progress to 100%`, async () => {
+      const sdkDir = generate("file-uploads", emit);
+      const { createRequestFn } = await import(resolve(sdkDir, "client.ts"));
+      const { createUploadsController } = await import(resolve(sdkDir, "uploads/index.ts"));
+      const uploads = createUploadsController(createRequestFn({ baseUrl }));
+
+      const events: { loaded: number; total: number; percent: number }[] = [];
+      const result = await uploads.uploadAvatar({
+        body: { file: new Blob(["hello-avatar"]) },
+        onUploadProgress: (e: (typeof events)[number]) => events.push(e),
+      });
+
+      expect(result.error).toBeNull();
+      const last = received.at(-1)!;
+      expect(last.contentType).toMatch(/^multipart\/form-data; boundary=/);
+      expect(last.body.toString()).toContain("hello-avatar");
+      expect(events.length).toBeGreaterThan(0);
+      expect(events.at(-1)).toEqual({ loaded: last.body.length, total: last.body.length, percent: 100 });
+    });
+
+    it(`${emit}: upload without progress sends the multipart body`, async () => {
+      const sdkDir = generate("file-uploads", emit);
+      const { createRequestFn } = await import(resolve(sdkDir, "client.ts"));
+      const { createUploadsController } = await import(resolve(sdkDir, "uploads/index.ts"));
+      const uploads = createUploadsController(createRequestFn({ baseUrl }));
+
+      const result = await uploads.uploadAvatar({ body: { file: new Blob(["plain-avatar"]) } });
+
+      expect(result.error).toBeNull();
+      const last = received.at(-1)!;
+      expect(last.contentType).toMatch(/^multipart\/form-data; boundary=/);
+      expect(last.body.toString()).toContain("plain-avatar");
+    });
+  }
+
+  it.each([
+    ["Blob", () => new Blob(["raw-bytes"])],
+    ["Uint8Array", () => new TextEncoder().encode("raw-bytes")],
+  ])("%s body is sent as-is with the given content type", async (_, makeBody) => {
+    const sdkDir = generate("basic", "functions");
+    const { createRequestFn } = await import(resolve(sdkDir, "client.ts"));
+    const request = createRequestFn({ baseUrl });
+
+    const result = await request("POST", "/raw", { body: makeBody(), contentType: "application/octet-stream" });
+
+    expect(result.error).toBeNull();
+    const last = received.at(-1)!;
+    expect(last.contentType).toBe("application/octet-stream");
+    expect(last.body.toString()).toBe("raw-bytes");
+  });
 });
