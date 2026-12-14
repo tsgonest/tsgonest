@@ -762,16 +762,19 @@ func runBuildWithIncrAndProgram(args []string, oldIncrProgram *shimincremental.P
 			if oc.Name != "" {
 				label = oc.Name
 			}
+			outputOpts := *sdkOpts
+			outputOpts.TSEnums = oc.SDK.TSEnums
+			outputOpts.Emit = oc.SDK.Emit
 			sdkWg.Add(1)
-			go func(input, output, label string) {
+			go func(input, output, label string, opts *sdkgen.GenerateOptions) {
 				defer sdkWg.Done()
 				sdkHashPath := filepath.Join(output, ".sdk-hash")
-				inputHash := hashFileContent(input)
+				inputHash := fmt.Sprintf("%s|tsEnums=%t|emit=%s", hashFileContent(input), opts.TSEnums, opts.Emit)
 				if existingHash, err := os.ReadFile(sdkHashPath); err == nil && string(existingHash) == inputHash {
 					printStatus(os.Stderr, pretty, "·", "SDK (%s) up to date, skipping", label)
 					return
 				}
-				sdkWarnings, err := sdkgen.Generate(input, output, sdkOpts)
+				sdkWarnings, err := sdkgen.Generate(input, output, opts)
 				if err != nil {
 					sdkMu.Lock()
 					sdkErr = err
@@ -786,7 +789,7 @@ func runBuildWithIncrAndProgram(args []string, oldIncrProgram *shimincremental.P
 					allWarnings = append(allWarnings, sdkWarnings...)
 					sdkMu.Unlock()
 				}
-			}(sdkInput, sdkOutput, label)
+			}(sdkInput, sdkOutput, label, &outputOpts)
 		}
 	}
 

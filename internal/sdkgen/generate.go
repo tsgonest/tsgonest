@@ -22,6 +22,8 @@ type GenerateOptions struct {
 	VersionPrefix string
 	// TSEnums emits TypeScript enum declarations instead of union type aliases for enum schemas.
 	TSEnums bool
+	// Emit selects the endpoint code shape: EmitFunctions (default) or EmitCompact.
+	Emit string
 }
 
 // Generate parses an OpenAPI spec and generates a TypeScript SDK.
@@ -48,10 +50,12 @@ func Generate(inputPath, outputDir string, opts ...*GenerateOptions) ([]string, 
 	// Remove stale controller directories that are no longer in the spec.
 	cleanStaleControllerDirs(outputDir, doc)
 
-	// Generate shared types
-	tsEnums := false
+	tsEnums, emit := false, EmitFunctions
 	if o != nil {
 		tsEnums = o.TSEnums
+		if o.Emit != "" {
+			emit = o.Emit
+		}
 	}
 	typesCode := generateSharedTypes(doc.Schemas, tsEnums)
 	if err := writeFile(filepath.Join(outputDir, "types.ts"), typesCode); err != nil {
@@ -74,6 +78,15 @@ func Generate(inputPath, outputDir string, opts ...*GenerateOptions) ([]string, 
 		return nil, err
 	}
 
+	runtimePath := filepath.Join(outputDir, "runtime.ts")
+	if emit == EmitCompact {
+		if err := writeFile(runtimePath, generateRuntime()); err != nil {
+			return nil, err
+		}
+	} else if err := os.Remove(runtimePath); err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("removing %s: %w", runtimePath, err)
+	}
+
 	// Generate per-controller files (respecting version grouping)
 	for _, ver := range doc.Versions {
 		for _, ctrl := range ver.Controllers {
@@ -82,7 +95,7 @@ func Generate(inputPath, outputDir string, opts ...*GenerateOptions) ([]string, 
 				return nil, fmt.Errorf("creating controller directory: %w", err)
 			}
 
-			ctrlCode := generateController(ctrl, doc, ver.Version)
+			ctrlCode := generateController(ctrl, doc, ver.Version, emit)
 			if err := writeFile(filepath.Join(ctrlDir, "index.ts"), ctrlCode); err != nil {
 				return nil, err
 			}
@@ -248,6 +261,7 @@ func cleanStaleControllerDirs(outputDir string, doc *SDKDocument) {
 		"client.ts":    true,
 		"sse.ts":       true,
 		"form-data.ts": true,
+		"runtime.ts":   true,
 		"index.ts":     true,
 	}
 

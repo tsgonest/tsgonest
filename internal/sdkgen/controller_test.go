@@ -330,7 +330,7 @@ func TestGenerateController_InterfaceHasOverrides(t *testing.T) {
 	}
 	doc := &SDKDocument{Schemas: map[string]*SchemaNode{}}
 
-	code := generateController(ctrl, doc, "")
+	code := generateController(ctrl, doc, "", EmitFunctions)
 
 	// Interface method signature for no-params method should have inline override fields
 	if !strings.Contains(code, "responseType?: 'json' | 'blob' | 'text' | 'stream'") {
@@ -520,7 +520,7 @@ func TestGenerateController_MixedSSEAndJSON(t *testing.T) {
 			},
 		},
 	}
-	output := generateController(ctrl, doc, "")
+	output := generateController(ctrl, doc, "", EmitFunctions)
 
 	// Should have SSEConnection import
 	if !strings.Contains(output, "import { SSEConnection }") {
@@ -536,5 +536,28 @@ func TestGenerateController_MixedSSEAndJSON(t *testing.T) {
 	// Should have SSEConnection<StreamEvent> in response type
 	if !strings.Contains(output, "SSEConnection<StreamEvent>") {
 		t.Error("expected SSEConnection<StreamEvent> response type")
+	}
+}
+
+func TestRouteEntry(t *testing.T) {
+	tests := []struct {
+		name   string
+		method SDKMethod
+		want   string
+	}{
+		{"plain json", SDKMethod{HTTPMethod: "GET", Path: "/orders/{id}", Body: &SDKBody{ContentType: "application/json"}}, `'GET /orders/{id}'`},
+		{"multipart", SDKMethod{HTTPMethod: "POST", Path: "/files", Body: &SDKBody{ContentType: "multipart/form-data"}}, `['POST /files', { upload: 1 }]`},
+		{"text body", SDKMethod{HTTPMethod: "POST", Path: "/notes", Body: &SDKBody{ContentType: "text/plain"}}, `['POST /notes', { contentType: 'text/plain' }]`},
+		{"parameterized json body", SDKMethod{HTTPMethod: "POST", Path: "/x", Body: &SDKBody{ContentType: "application/json; charset=utf-8"}}, `['POST /x', { contentType: 'application/json; charset=utf-8' }]`},
+		{"blob response", SDKMethod{HTTPMethod: "GET", Path: "/r.pdf", ResponseContentType: "application/pdf"}, `['GET /r.pdf', { responseType: 'blob' }]`},
+		{"vendor json response", SDKMethod{HTTPMethod: "GET", Path: "/v", ResponseContentType: "application/vnd.api+json"}, `'GET /v'`},
+		{"typed sse", SDKMethod{HTTPMethod: "GET", Path: "/e", ResponseContentType: "text/event-stream", SSEEventType: "Ev"}, `['GET /e', { responseType: 'sse' }]`},
+		{"raw sse", SDKMethod{HTTPMethod: "GET", Path: "/e", ResponseContentType: "text/event-stream"}, `['GET /e', { responseType: 'sse-raw' }]`},
+		{"quote in path", SDKMethod{HTTPMethod: "GET", Path: "/it's"}, `'GET /it\'s'`},
+	}
+	for _, tt := range tests {
+		if got := routeEntry(tt.method); got != tt.want {
+			t.Errorf("%s: routeEntry() = %s, want %s", tt.name, got, tt.want)
+		}
 	}
 }

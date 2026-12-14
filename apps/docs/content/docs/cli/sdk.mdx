@@ -68,6 +68,34 @@ export default defineConfig({
 
 During `tsgonest build`, per-output SDKs are generated automatically.
 
+### `sdk` options
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `output` | `string` | | Directory the SDK is written to. |
+| `tsEnums` | `boolean` | `false` | Emit TypeScript `enum` declarations instead of string literal unions. |
+| `emit` | `"functions"` \| `"compact"` | `"functions"` | How endpoint code is generated. See below. |
+
+### Compact emit
+
+Large APIs ship a lot of SDK code: every endpoint of a controller you use ends up in your bundle, even if you only call one. Set `emit: 'compact'` to cut that by roughly 75% (400 endpoints: 187 KB → 41 KB minified).
+
+```ts title="tsgonest.config.ts"
+sdk: { output: './sdk', emit: 'compact' },
+```
+
+Your code doesn't change. You get the same functions, the same types and the same results. Each controller becomes a small table of routes, and one shared `runtime.ts` makes the requests:
+
+```ts
+const routes = {
+  listOrders: 'GET /orders',
+  getOrder: 'GET /orders/{id}',
+  uploadReceipt: ['POST /orders/{id}/receipt', { upload: 1 }],
+} as const;
+```
+
+Standalone exports like `Orders_getOrder(request, options)` still work and still tree-shake.
+
 ---
 
 ## Generated Output
@@ -78,6 +106,7 @@ sdk/
   types.ts           # All shared TypeScript types from OpenAPI schemas
   sse.ts             # SSE connection helper (tree-shakeable)
   form-data.ts       # FormData builder helper (tree-shakeable)
+  runtime.ts         # Shared request invoker (only with emit: 'compact')
   index.ts           # Barrel export
   users/
     index.ts         # UsersController methods

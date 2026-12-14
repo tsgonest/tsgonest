@@ -121,6 +121,7 @@ type OpenAPIOutputConfig struct {
 type SDKOutputConfig struct {
 	Output  string `json:"output"`            // SDK output directory for this OpenAPI output
 	TSEnums bool   `json:"tsEnums,omitempty"` // Emit TypeScript enum declarations instead of union types
+	Emit    string `json:"emit,omitempty"`    // "functions" (default) or "compact" (route table + shared invoker)
 }
 
 // OpenAPITag represents a tag with an optional description in the OpenAPI document.
@@ -426,6 +427,13 @@ func (c *Config) Validate() error {
 				return fmt.Errorf("duplicate openapi output name: %q", o.Name)
 			}
 			outputNames[o.Name] = true
+		}
+		if o.SDK != nil {
+			switch o.SDK.Emit {
+			case "", "functions", "compact":
+			default:
+				return fmt.Errorf("openapi[%d].sdk.emit must be one of \"functions\", \"compact\", got %q", i, o.SDK.Emit)
+			}
 		}
 	}
 
