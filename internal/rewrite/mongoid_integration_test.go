@@ -43,11 +43,13 @@ func setupRewriteIntegration(t *testing.T, tsSource string) *rewriteIntegrationE
 		t.Fatalf("tsconfig parse errors: %v", diags[0].String())
 	}
 
-	program := shimcompiler.NewProgram(shimcompiler.ProgramOptions{
-		Config:                      parsed,
-		SingleThreaded:              core.TSTrue,
-		Host:                        host,
-		UseSourceOfProjectReference: true,
+	program, _ := shimcompiler.NewProgram(context.Background(), shimcompiler.ProgramOptions{
+		ProgramConfig: shimcompiler.ProgramConfig{
+			Config:                      parsed,
+			SingleThreaded:              core.TSTrue,
+			UseSourceOfProjectReference: true,
+		},
+		ProgramHosts: shimcompiler.ProgramHosts{Host: host},
 	})
 	if program == nil {
 		t.Fatal("failed to create program")

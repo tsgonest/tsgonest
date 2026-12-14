@@ -54,6 +54,7 @@ const CachedTypeKindIndexType = checker.CachedTypeKindIndexType
 const CachedTypeKindIndexedAccessForReading = checker.CachedTypeKindIndexedAccessForReading
 const CachedTypeKindIndexedAccessForWriting = checker.CachedTypeKindIndexedAccessForWriting
 const CachedTypeKindLiteralUnionBaseType = checker.CachedTypeKindLiteralUnionBaseType
+const CachedTypeKindNonDistributedConditionalType = checker.CachedTypeKindNonDistributedConditionalType
 const CachedTypeKindPermissiveInstantiation = checker.CachedTypeKindPermissiveInstantiation
 const CachedTypeKindPromisedTypeOfPromise = checker.CachedTypeKindPromisedTypeOfPromise
 const CachedTypeKindRegularObjectLiteral = checker.CachedTypeKindRegularObjectLiteral
@@ -76,8 +77,6 @@ const CheckModeSkipContextSensitive = checker.CheckModeSkipContextSensitive
 const CheckModeSkipGenericFunctions = checker.CheckModeSkipGenericFunctions
 const CheckModeTypeOnly = checker.CheckModeTypeOnly
 type Checker = checker.Checker
-//go:linkname Checker_isReadonlySymbol github.com/microsoft/TypeScript/tsc/internal/checker.(*Checker).isReadonlySymbol
-func Checker_isReadonlySymbol(recv *checker.Checker, symbol *ast.Symbol) bool
 //go:linkname CompareTypes github.com/microsoft/TypeScript/tsc/internal/checker.CompareTypes
 func CompareTypes(t1 *checker.Type, t2 *checker.Type) int
 type CompositeSignature = checker.CompositeSignature
@@ -360,6 +359,8 @@ func NewChecker(program checker.Program, tracer *checker.Tracer) (*checker.Check
 func NewDiagnosticChainForNode(chain *ast.Diagnostic, node *ast.Node, message *diagnostics.Message, args ...any) *ast.Diagnostic
 //go:linkname NewDiagnosticForNode github.com/microsoft/TypeScript/tsc/internal/checker.NewDiagnosticForNode
 func NewDiagnosticForNode(node *ast.Node, message *diagnostics.Message, args ...any) *ast.Diagnostic
+//go:linkname NewIndexInfo github.com/microsoft/TypeScript/tsc/internal/checker.NewIndexInfo
+func NewIndexInfo(keyType *checker.Type, valueType *checker.Type, isReadonly bool, declaration *ast.Node) *checker.IndexInfo
 //go:linkname NewNodeBuilder github.com/microsoft/TypeScript/tsc/internal/checker.NewNodeBuilder
 func NewNodeBuilder(ch *checker.Checker, e *printer.EmitContext) *checker.NodeBuilder
 //go:linkname NewNodeBuilderEx github.com/microsoft/TypeScript/tsc/internal/checker.NewNodeBuilderEx
@@ -368,6 +369,8 @@ func NewNodeBuilderEx(ch *checker.Checker, e *printer.EmitContext, idToSymbol ma
 func NewSymbolTrackerImpl(context *checker.NodeBuilderContext, tracker nodebuilder.SymbolTracker) *checker.SymbolTrackerImpl
 //go:linkname NewTracer github.com/microsoft/TypeScript/tsc/internal/checker.NewTracer
 func NewTracer(tr *tracing.Tracing, checkerIndex int) *checker.Tracer
+//go:linkname NewTypePredicate github.com/microsoft/TypeScript/tsc/internal/checker.NewTypePredicate
+func NewTypePredicate(kind checker.TypePredicateKind, parameterName string, parameterIndex int32, t *checker.Type) *checker.TypePredicate
 type NodeBuilder = checker.NodeBuilder
 type NodeBuilderContext = checker.NodeBuilderContext
 type NodeBuilderImpl = checker.NodeBuilderImpl
@@ -509,7 +512,6 @@ const SignatureFlagsNone = checker.SignatureFlagsNone
 const SignatureFlagsPropagatingFlags = checker.SignatureFlagsPropagatingFlags
 type SignatureId = checker.SignatureId
 var SignatureKeyBase = checker.SignatureKeyBase
-var SignatureKeyCanonical = checker.SignatureKeyCanonical
 var SignatureKeyErased = checker.SignatureKeyErased
 var SignatureKeyInner = checker.SignatureKeyInner
 var SignatureKeyOuter = checker.SignatureKeyOuter

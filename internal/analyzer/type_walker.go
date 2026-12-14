@@ -1334,7 +1334,7 @@ func (w *TypeWalker) analyzeObjectProperties(t *shimchecker.Type, name string) m
 			propMeta.Optional = true
 		}
 
-		isReadonly := shimchecker.Checker_isReadonlySymbol(w.checker, prop)
+		isReadonly := w.checker.IsReadonlySymbol(prop)
 
 		// Extract constraints from three sources, broadest → narrowest:
 		// 1. Alias-site JSDoc (e.g. /** @pattern */ type MongoId = string)

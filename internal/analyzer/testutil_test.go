@@ -58,11 +58,13 @@ func setupWalker(t *testing.T, tsSource string) *walkerEnv {
 	}
 
 	// Create program
-	program := shimcompiler.NewProgram(shimcompiler.ProgramOptions{
-		Config:                      configParseResult,
-		SingleThreaded:              core.TSTrue,
-		Host:                        host,
-		UseSourceOfProjectReference: true,
+	program, _ := shimcompiler.NewProgram(context.Background(), shimcompiler.ProgramOptions{
+		ProgramConfig: shimcompiler.ProgramConfig{
+			Config:                      configParseResult,
+			SingleThreaded:              core.TSTrue,
+			UseSourceOfProjectReference: true,
+		},
+		ProgramHosts: shimcompiler.ProgramHosts{Host: host},
 	})
 	if program == nil {
 		t.Fatal("failed to create program")
@@ -111,11 +113,13 @@ func setupWalkerMultiFile(t *testing.T, files map[string]string, mainFile string
 		t.Fatalf("tsconfig parse errors: %v", diags[0].String())
 	}
 
-	program := shimcompiler.NewProgram(shimcompiler.ProgramOptions{
-		Config:                      configParseResult,
-		SingleThreaded:              core.TSTrue,
-		Host:                        host,
-		UseSourceOfProjectReference: true,
+	program, _ := shimcompiler.NewProgram(context.Background(), shimcompiler.ProgramOptions{
+		ProgramConfig: shimcompiler.ProgramConfig{
+			Config:                      configParseResult,
+			SingleThreaded:              core.TSTrue,
+			UseSourceOfProjectReference: true,
+		},
+		ProgramHosts: shimcompiler.ProgramHosts{Host: host},
 	})
 	if program == nil {
 		t.Fatal("failed to create program")
