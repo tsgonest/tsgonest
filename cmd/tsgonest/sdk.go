@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/tsgonest/tsgonest/internal/compiler"
+	"github.com/tsgonest/tsgonest/internal/config"
 	"github.com/tsgonest/tsgonest/internal/sdkgen"
 )
 
@@ -46,7 +47,7 @@ func runSDK(args []string) int {
 	// Collect outputs to generate
 	type sdkTarget struct {
 		input, output, label string
-		tsEnums              bool
+		sdk                  *config.SDKOutputConfig
 	}
 	var targets []sdkTarget
 
@@ -73,7 +74,7 @@ func runSDK(args []string) int {
 		if oc.Name != "" {
 			label = oc.Name
 		}
-		targets = append(targets, sdkTarget{sdkInput, sdkOutput, label, oc.SDK.TSEnums})
+		targets = append(targets, sdkTarget{sdkInput, sdkOutput, label, oc.SDK})
 	}
 
 	if *nameFilter != "" && len(targets) == 0 {
@@ -88,7 +89,8 @@ func runSDK(args []string) int {
 
 	for _, t := range targets {
 		opts := *sdkOpts // copy shared options
-		opts.TSEnums = t.tsEnums
+		opts.TSEnums = t.sdk.TSEnums
+		opts.Emit = t.sdk.Emit
 		warnings, err := sdkgen.Generate(t.input, t.output, &opts)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)

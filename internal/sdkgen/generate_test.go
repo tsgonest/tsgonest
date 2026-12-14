@@ -279,7 +279,7 @@ func TestGenerate_FileUploads(t *testing.T) {
 	assertContains(t, uploadsContent, "title: string", "text field in multipart should be string")
 
 	// --- buildFormData import for multipart controllers (from form-data.ts) ---
-	assertContains(t, uploadsContent, "import { buildFormData }", "should import buildFormData")
+	assertContains(t, uploadsContent, "import { buildFormData, withUploadProgress }", "should import buildFormData")
 	assertContains(t, uploadsContent, "from '../form-data'", "should import buildFormData from form-data.ts")
 	assertContains(t, uploadsContent, "buildFormData(options.body)", "should call buildFormData")
 
@@ -292,8 +292,7 @@ func TestGenerate_FileUploads(t *testing.T) {
 	// --- upload progress option ---
 	assertContains(t, uploadsContent, "onUploadProgress?:", "should have optional onUploadProgress callback")
 
-	// --- contentType with uploadContentType fallback ---
-	assertContains(t, uploadsContent, "uploadContentType ?? 'multipart/form-data'", "should set multipart content type with uploadContentType fallback")
+	assertContains(t, uploadsContent, "upload?.contentType ?? 'multipart/form-data'", "should fall back to the multipart content type")
 
 	// --- JSDoc on upload methods ---
 	assertContains(t, uploadsContent, "Upload a user avatar", "should have uploadAvatar JSDoc")

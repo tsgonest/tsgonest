@@ -62,6 +62,20 @@ export type RequestFn = <T>(
   },
 ) => Promise<SDKResult<T>>;
 
+function isRawBody(body: unknown): body is BodyInit {
+  return (
+    body instanceof Blob ||
+    body instanceof ArrayBuffer ||
+    ArrayBuffer.isView(body) ||
+    body instanceof URLSearchParams ||
+    isStream(body)
+  );
+}
+
+function isStream(body: unknown): body is ReadableStream {
+  return typeof ReadableStream !== 'undefined' && body instanceof ReadableStream;
+}
+
 export function createRequestFn(config: ClientConfig): RequestFn {
   const fetcher = config.fetcher ?? fetch;
 
@@ -137,6 +151,13 @@ export function createRequestFn(config: ClientConfig): RequestFn {
       if (options.body instanceof FormData) {
         // Let the browser set the Content-Type with boundary
         init.body = options.body;
+      } else if (isRawBody(options.body)) {
+        init.body = options.body;
+        if (options.contentType) allHeaders['Content-Type'] = options.contentType;
+        if (isStream(options.body)) {
+          // Streaming request bodies require half-duplex in fetch
+          (init as RequestInit & { duplex: 'half' }).duplex = 'half';
+        }
       } else if (/^application\/json\s*(;|$)/i.test(contentType)) {
         init.body = JSON.stringify(options.body);
         allHeaders['Content-Type'] = contentType;

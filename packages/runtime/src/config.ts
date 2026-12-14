@@ -45,6 +45,14 @@ export interface SDKConfig {
 export interface SDKOutputConfig {
   /** SDK output directory for this OpenAPI output. */
   output: string;
+  /** Emit TypeScript enum declarations instead of string literal unions. */
+  tsEnums?: boolean;
+  /**
+   * How endpoint code is emitted (default: "functions").
+   * - "functions": one async function per endpoint.
+   * - "compact": a route table per controller plus one shared invoker. Same public API and types, much smaller bundles.
+   */
+  emit?: "functions" | "compact";
 }
 
 /**
