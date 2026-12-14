@@ -67,16 +67,21 @@ func ParseTSConfig(fs vfs.FS, cwd string, tsconfigPath string, cliOverrides *cor
 // (e.g., to inject an inferred rootDir).
 func CreateProgramFromConfig(singleThreaded bool, parsedConfig *tsoptions.ParsedCommandLine, host shimcompiler.CompilerHost) (*shimcompiler.Program, []Diagnostic, error) {
 	opts := shimcompiler.ProgramOptions{
-		Config:                      parsedConfig,
-		SingleThreaded:              core.TSTrue,
-		Host:                        host,
-		UseSourceOfProjectReference: true,
+		ProgramConfig: shimcompiler.ProgramConfig{
+			Config:                      parsedConfig,
+			SingleThreaded:              core.TSTrue,
+			UseSourceOfProjectReference: true,
+		},
+		ProgramHosts: shimcompiler.ProgramHosts{Host: host},
 	}
 	if !singleThreaded {
 		opts.SingleThreaded = core.TSFalse
 	}
 
-	program := shimcompiler.NewProgram(opts)
+	program, err := shimcompiler.NewProgram(context.Background(), opts)
+	if err != nil {
+		return nil, nil, err
+	}
 	if program == nil {
 		return nil, nil, errors.New("failed to create program")
 	}
@@ -256,7 +261,7 @@ func UpdateProgram(oldProgram *shimcompiler.Program, changedFilePath string, fs 
 	host := CreateDefaultHost(fs)
 	pathKey := oldProgram.CaseSensitivity().PathKey(tspath.RootedFilePathFromAbsolute(changedFilePath).AsPath())
 
-	newProgram, _, reused := oldProgram.UpdateProgram(pathKey, host, nil, nil)
+	newProgram, _, reused, _ := oldProgram.UpdateProgram(context.Background(), pathKey, host, nil, nil)
 	if newProgram != nil {
 		newProgram.BindSourceFiles()
 	}
